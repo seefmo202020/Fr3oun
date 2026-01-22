@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fr3oun AI Pro | العرش الرقمي المستقر</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --gold: #D4AF37;
+            --deep-red: #8B0000;
+            --royal-black: #050508;
+        }
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: var(--royal-black);
+            color: white;
+            margin: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .pharaoh-bg {
+            position: fixed; inset: 0; opacity: 0.04; pointer-events: none;
+            background-image: radial-gradient(var(--gold) 1.5px, transparent 1.5px);
+            background-size: 35px 35px; z-index: 0;
+        }
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            max-width: 360px;
+            aspect-ratio: 9/16;
+            margin: 0 auto;
+            border: 8px solid #1a1a2e;
+            border-radius: 3.5rem;
+            overflow: hidden;
+            box-shadow: 0 0 80px rgba(212, 175, 55, 0.1);
+            background: #000;
+        }
+        canvas { width: 100%; height: 100%; object-fit: cover; }
+        .btn-royal {
+            background: linear-gradient(to right, var(--deep-red), #b91c1c, var(--deep-red));
+            box-shadow: 0 8px 15px rgba(139, 0, 0, 0.3);
+            border-bottom: 4px solid rgba(0,0,0,0.5);
+        }
+        .btn-royal:active { transform: translateY(2px); border-bottom-width: 0; }
+        .loader-gold {
+            width: 40px; height: 40px;
+            border: 4px solid rgba(212, 175, 55, 0.1);
+            border-top: 4px solid var(--gold);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        ::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect, useCallback } = React;
+
+        function App() {
+            // بيانات الحالة الملكية
+            const [apiKey, setApiKey] = useState('AIzaSyB9FzD6Ayyb9ueNeypFn8cVUNqtO9SKaJ8');
+            const [mediaFiles, setMediaFiles] = useState([]);
+            const [audioFile, setAudioFile] = useState(null);
+            const [sentences, setSentences] = useState([]);
+            const [status, setStatus] = useState('أهلاً بك يا فرعون في العرش المستقر...');
+            const [isProcessing, setIsProcessing] = useState(false);
+            const [isPlaying, setIsPlaying] = useState(false);
+            const [isExporting, setIsExporting] = useState(false);
+            const [progress, setProgress] = useState(0);
+
+            // المراجع الفنية
+            const canvasRef = useRef(null);
+            const audioRef = useRef(new Audio());
+            const videoRef = useRef(document.createElement('video'));
+            const imagesMap = useRef(new Map());
+            const requestRef = useRef();
+
+            useEffect(() => {
+                // إعدادات المتصفح لضمان أقصى توافق
+                videoRef.current.muted = true;
+                videoRef.current.playsInline = true;
+                videoRef.current.crossOrigin = "anonymous";
+                audioRef.current.crossOrigin = "anonymous";
+                
+                // التحذير من قيود الملفات المحلية
+                if (window.location.protocol === 'file:') {
+                    setStatus('تنبيه: أنت تفتح الموقع كملف محلي. بعض الميزات قد تتعطل في كروم.');
+                }
+            }, []);
+
+            const handleMediaUpload = (e) => {
+                const files = Array.from(e.target.files);
+                const newFiles = files.map(file => {
+                    const url = URL.createObjectURL(file);
+                    const id = Math.random().toString(36).substr(2, 9);
+                    const type = file.type.startsWith('video') ? 'video' : 'image';
+                    
+                    if (type === 'image') {
+                        const img = new Image();
+                        img.src = url;
+                        img.onload = () => imagesMap.current.set(id, img);
+                    }
+                    return { url, type, id };
+                });
+                setMediaFiles(prev => [...prev, ...newFiles]);
+                setStatus(`تمت إضافة ${newFiles.length} عنصر للمكتبة الملكية.`);
+            };
+
+            const handleAudioUpload = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                setAudioFile(file);
+                audioRef.current.src = URL.createObjectURL(file);
+                audioRef.current.load();
+                setStatus('تم تحميل المخطوطة الصوتية.');
+            };
+
+            const startMagic = async () => {
+                if (!audioFile || mediaFiles.length === 0) {
+                    setStatus('أدخل الوسائط والصوت أولاً.');
+                    return;
+                }
+                setIsProcessing(true);
+                setStatus('الفرعون يستدعي قوى AI للمزامنة...');
+
+                try {
+                    const reader = new FileReader();
+                    reader.readAsDataURL(audioFile);
+                    reader.onload = async () => {
+                        const base64 = reader.result.split(',')[1];
+                        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: [{ parts: [
+                                    { text: "Analyze audio. Return ONLY JSON array of segments with 'text' (Arabic with diacritics), 'start', 'end' (seconds)." },
+                                    { inlineData: { mimeType: audioFile.type, data: base64 } }
+                                ]}],
+                                generationConfig: { responseMimeType: "application/json" }
+                            })
+                        });
+                        const data = await response.json();
+                        if (data.error) throw new Error(data.error.message);
+                        const result = JSON.parse(data.candidates[0].content.parts[0].text);
+                        setSentences(result.segments || result);
+                        setStatus('اكتملت المزامنة! يمكنك العرض الآن.');
+                        setIsProcessing(false);
+                    };
+                } catch (e) { 
+                    setStatus('خطأ: ' + e.message);
+                    setIsProcessing(false);
+                }
+            };
+
+            const renderFrame = useCallback(() => {
+                const canvas = canvasRef.current;
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                const time = audioRef.current.currentTime;
+                const duration = audioRef.current.duration || 1;
+
+                // 1. حساب المشهد الحالي
+                const visualDuration = duration / (mediaFiles.length || 1);
+                const currentIdx = Math.min(Math.floor(time / visualDuration), mediaFiles.length - 1);
+                const nextIdx = currentIdx + 1;
+                const timeInVisual = time % visualDuration;
+                
+                // تأثيرات بصرية
+                const transitionTime = 1.0; 
+                const scale = 1 + (timeInVisual / visualDuration) * 0.15;
+
+                ctx.fillStyle = "#000";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                const draw = (media, alpha, s) => {
+                    if (!media) return;
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    if (media.type === 'image') {
+                        const img = imagesMap.current.get(media.id);
+                        if (img) {
+                            const bScale = Math.max(canvas.width / img.width, canvas.height / img.height) * s;
+                            ctx.drawImage(img, (canvas.width - img.width * bScale) / 2, (canvas.height - img.height * bScale) / 2, img.width * bScale, img.height * bScale);
+                        }
+                    } else {
+                        if (videoRef.current.src !== media.url) { 
+                            videoRef.current.src = media.url; 
+                            videoRef.current.play().catch(()=>{}); 
+                        }
+                        ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+                    }
+                    ctx.restore();
+                };
+
+                // رسم مع التلاشي (Cross-fade)
+                let alpha = 1;
+                if (timeInVisual > visualDuration - transitionTime && nextIdx < mediaFiles.length) {
+                    alpha = (visualDuration - timeInVisual) / transitionTime;
+                }
+                draw(mediaFiles[currentIdx], alpha, scale);
+
+                if (timeInVisual > visualDuration - transitionTime && nextIdx < mediaFiles.length) {
+                    draw(mediaFiles[nextIdx], 1 - alpha, 1);
+                }
+                
+                // لمسات فنية (إطار وتعتيم)
+                const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+                grad.addColorStop(0, 'rgba(5,5,8,0.6)'); grad.addColorStop(0.5, 'rgba(139,0,0,0.1)'); grad.addColorStop(1, 'rgba(5,5,8,0.85)');
+                ctx.fillStyle = grad; ctx.fillRect(0,0,canvas.width,canvas.height);
+                ctx.strokeStyle = '#D4AF37'; ctx.lineWidth = 15; ctx.strokeRect(15,15,canvas.width-30,canvas.height-30);
+
+                // النصوص المتزامنة
+                const current = sentences.find(s => time >= s.start && time <= s.end);
+                if (current) {
+                    ctx.save();
+                    ctx.textAlign = "center"; ctx.fillStyle = "#D4AF37";
+                    ctx.shadowColor = "rgba(212,175,55,0.8)"; ctx.shadowBlur = 35;
+                    ctx.font = "bold 75px 'Amiri'";
+                    const words = current.text.split(' ');
+                    let line = '', y = canvas.height / 2;
+                    words.forEach(w => {
+                        if (ctx.measureText(line + w).width < canvas.width - 250) line += w + ' ';
+                        else { ctx.fillText(line, canvas.width/2, y); line = w + ' '; y += 130; }
+                    });
+                    ctx.fillText(line, canvas.width/2, y);
+                    ctx.restore();
+                }
+
+                setProgress((time / duration) * 100);
+                if (isPlaying || isExporting) requestRef.current = requestAnimationFrame(renderFrame);
+            }, [mediaFiles, sentences, isPlaying, isExporting]);
+
+            const togglePlay = () => {
+                if (isPlaying) { audioRef.current.pause(); setIsPlaying(false); }
+                else { 
+                    if (audioRef.current.currentTime < 0.2 && sentences.length > 0) audioRef.current.currentTime = sentences[0].start;
+                    audioRef.current.play().then(() => { setIsPlaying(true); renderFrame(); }).catch(() => {
+                        setStatus('يرجى التفاعل مع الشاشة لتفعيل الصوت.');
+                    });
+                }
+            };
+
+            const handleExport = async (action) => {
+                if (sentences.length === 0) return;
+                
+                // التحقق من المتصفح (Secure Context)
+                if (!window.isSecureContext && window.location.protocol === 'file:') {
+                    setStatus('خطأ: جوجل كروم يمنع التسجيل من ملفات محلية. ارفع الموقع على Vercel.');
+                    return;
+                }
+
+                setIsExporting(true); setIsPlaying(true);
+                const stream = canvasRef.current.captureStream(30);
+                try {
+                    const audioStream = audioRef.current.captureStream ? audioRef.current.captureStream() : audioRef.current.mozCaptureStream ? audioRef.current.mozCaptureStream() : null;
+                    if (audioStream) audioStream.getAudioTracks().forEach(t => stream.addTrack(t));
+                } catch(e) { console.error("Audio capture blocked by browser policy."); }
+
+                const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 6000000 });
+                const chunks = [];
+                recorder.ondataavailable = e => chunks.push(e.data);
+                recorder.onstop = () => {
+                    const blob = new Blob(chunks, { type: 'video/webm' });
+                    const url = URL.createObjectURL(blob);
+                    if (action === 'save') {
+                        const a = document.createElement('a'); a.href = url; a.download = `Fr3oun_Video.webm`; a.click();
+                    } else if (navigator.share) {
+                        const file = new File([blob], "fr3oun.webm", { type: "video/webm" });
+                        navigator.share({ files: [file] }).catch(()=>{});
+                    }
+                    setIsExporting(false); setIsPlaying(false); audioRef.current.pause();
+                };
+                audioRef.current.currentTime = sentences[0].start;
+                recorder.start(); audioRef.current.play(); renderFrame();
+                audioRef.current.onended = () => recorder.stop();
+            };
+
+            return (
+                <div className="min-h-screen p-4 md:p-8 flex flex-col items-center">
+                    <div className="pharaoh-bg"></div>
+                    
+                    <header className="z-10 text-center mb-8">
+                        <h1 className="text-4xl font-black italic tracking-tighter">
+                            <span className="text-[#D4AF37]">FR3OUN</span> <span className="text-red-700">AI</span> PRO
+                        </h1>
+                        <p className="text-[#D4AF37] text-[10px] tracking-[0.4em] uppercase mt-2 font-bold">العرش الرقمي - نسخة الخلود</p>
+                    </header>
+
+                    <div className="max-w-md w-full space-y-6 z-10 pb-20">
+                        {/* API BOX */}
+                        <div className="bg-black/60 border border-[#D4AF37]/30 p-4 rounded-3xl">
+                            <input 
+                                type="password" 
+                                value={apiKey}
+                                onChange={(e) => setApiKey(e.target.value)}
+                                className="w-full bg-white/5 p-4 rounded-2xl text-xs outline-none border border-white/10 text-emerald-400"
+                                placeholder="مفتاح الـ API الملكي..."
+                            />
+                        </div>
+
+                        {/* STATUS AREA */}
+                        <div className="text-center text-[11px] font-bold text-emerald-400 bg-emerald-500/5 p-3 rounded-xl border border-emerald-500/10 min-h-[50px] flex items-center justify-center">
+                            {status}
+                        </div>
+
+                        {/* UPLOAD CONTROLS */}
+                        <div className="grid grid-cols-2 gap-4">
+                            <label className="btn-royal p-5 rounded-3xl text-center cursor-pointer">
+                                <span className="text-xs font-black block">إضافة كنوز</span>
+                                <span className="text-[8px] opacity-70">صور وفيديوهات</span>
+                                <input type="file" multiple accept="image/*,video/*" className="hidden" onChange={handleMediaUpload} />
+                            </label>
+                            <label className="bg-white/5 border border-white/10 p-5 rounded-3xl text-center cursor-pointer">
+                                <span className="text-xs font-black block">{audioFile ? "تم رفع الصوت" : "رفع الصوت"}</span>
+                                <span className="text-[8px] opacity-70">الملف الصوتي</span>
+                                <input type="file" accept="audio/*" className="hidden" onChange={handleAudioUpload} />
+                            </label>
+                        </div>
+
+                        <button 
+                            onClick={startMagic} 
+                            disabled={isProcessing}
+                            className="w-full btn-royal py-6 rounded-[2.5rem] font-black text-xl border-b-4 border-black active:scale-95 transition"
+                        >
+                            {isProcessing ? "جاري استدعاء المعجزة..." : "إنتاج المونتاج الملكي"}
+                        </button>
+
+                        {/* PREVIEW FRAME */}
+                        <div className="canvas-container">
+                            <canvas ref={canvasRef} width="1080" height="1920"></canvas>
+                            <div className="absolute top-0 left-0 w-full h-1.5 bg-black/40">
+                                <div className="h-full bg-gradient-to-r from-red-600 to-[#D4AF37]" style={{width: `${progress}%`}}></div>
+                            </div>
+                            {isExporting && (
+                                <div className="absolute inset-0 bg-black/95 flex flex-col items-center justify-center p-8 text-center">
+                                    <div className="loader-gold mb-6"></div>
+                                    <h2 className="font-black text-[#D4AF37] text-xl italic uppercase">جاري التخليد</h2>
+                                    <p className="text-[10px] text-gray-500">يتم تسجيل الفيديو الآن...</p>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* ACTIONS */}
+                        <div className="flex flex-col gap-3">
+                            <button onClick={togglePlay} className="w-full bg-white text-black py-5 rounded-3xl font-black text-lg active:scale-95 shadow-xl">
+                                {isPlaying ? "⏸ إيقاف العرض" : "▶ بدء العرض الملكي"}
+                            </button>
+                            <div className="flex gap-3">
+                                <button onClick={()=>handleExport('save')} className="flex-1 bg-red-900 text-white py-4 rounded-2xl font-black active:scale-95 shadow-xl text-sm">💾 حفظ</button>
+                                <button onClick={()=>handleExport('share')} className="flex-1 bg-[#D4AF37] text-black py-4 rounded-2xl font-black active:scale-95 shadow-xl text-sm">📤 مشاركة</button>
+                            </div>
+                        </div>
+                    </div>
+                    <footer className="mt-12 text-[#D4AF37]/30 text-[8px] font-black tracking-[0.4em] uppercase pb-10">DESIGNED BY FR3OUN ARCHITECT | 🏺 STABLE EDITION</footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
+
